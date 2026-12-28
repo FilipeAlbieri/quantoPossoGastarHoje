@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quanto posso gastar hoje?</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #18181b;
+      --muted: #52525b;
+      --border: #e4e4e7;
+      --accent: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .hero {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .hero.warn {
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+
+    .hero.danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .hero-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .hero-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .hero.warn .hero-value {
+      color: var(--warn);
+    }
+
+    .hero.danger .hero-value {
+      color: var(--danger);
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .meta-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .meta-box span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .meta-box strong {
+      font-size: 1.05rem;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    button {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.primary {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    .note {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <h1>Quanto posso gastar hoje?</h1>
+    <p class="subtitle" id="cycleInfo">Calculando ciclo da fatura...</p>
+
+    <section class="hero" id="heroBox">
+      <div class="hero-label">Limite diário recomendado</div>
+      <div class="hero-value" id="dailyLimit">R$ 0,00</div>
+    </section>
+
+    <section class="meta">
+      <div class="meta-box">
+        <span>Saldo restante da meta</span>
+        <strong id="remainingBudget">R$ 0,00</strong>
+      </div>
+      <div class="meta-box">
+        <span>Dias restantes (incl. hoje)</span>
+        <strong id="daysLeft">0</strong>
+      </div>
+    </section>
+
+    <div class="field">
+      <label for="spentInput">Já gasto na fatura atual (R$)</label>
+      <input id="spentInput" type="text" inputmode="decimal" placeholder="Ex: 850,00" />
+    </div>
+
+    <div class="field">
+      <label for="budgetInput">Teto da fatura (R$ — 95% de R$ 2.000)</label>
+      <input id="budgetInput" type="text" inputmode="decimal" value="1900,00" />
+    </div>
+
+    <div class="field">
+      <label for="endDateInput">Último dia da fatura</label>
+      <input id="endDateInput" type="date" />
+    </div>
+
+    <div class="row">
+      <button class="primary" id="saveBtn" type="button">Salvar no navegador</button>
+      <button id="resetBtn" type="button">Resetar padrão</button>
+    </div>
+
+    <p class="note">
+      Regra: se hoje já passou do dia final configurado (ex.: dia 25+), o fechamento padrão avança automaticamente para
+      o dia 24 do próximo mês. Valores ficam salvos apenas neste aparelho.
+    </p>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "card_daily_calculator_v1";
+    const fmtBRL = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"});
+
+    const spentInput = document.getElementById("spentInput");
+    const budgetInput = document.getElementById("budgetInput");
+    const endDateInput = document.getElementById("endDateInput");
+    const dailyLimitEl = document.getElementById("dailyLimit");
+    const remainingBudgetEl = document.getElementById("remainingBudget");
+    const daysLeftEl = document.getElementById("daysLeft");
+    const cycleInfoEl = document.getElementById("cycleInfo");
+    const heroBox = document.getElementById("heroBox");
+
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDefaultEndDate(targetDay = 24) {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const day = now.getDate();
+
+      // Se ainda não passou do dia 24 deste mês, usa o dia 24 atual; senão, dia 24 do mês seguinte.
+      const candidate = day <= targetDay
+        ? new Date(year, month, targetDay)
+        : new Date(year, month + 1, targetDay);
+
+      return toISODate(candidate);
+    }
+
+    function parseBRL(value) {
+      if (!value) return 0;
+      const cleaned = value
+        .replace(/\s/g, "")
+        .replace("R$", "")
+        .replace(/\./g, "")
+        .replace(",", ".");
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? Math.max(0, num) : 0;
+    }
+
+    function calculate() {
+      const spent = parseBRL(spentInput.value);
+      const budget = parseBRL(budgetInput.value);
+      const remaining = budget - spent;
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const [y, m, d] = (endDateInput.value || getDefaultEndDate()).split("-").map(Number);
+      const endDate = new Date(y, (m || 1) - 1, d || 24);
+      endDate.setHours(0, 0, 0, 0);
+
+      const diffMs = endDate - today;
+      const daysLeft = Math.max(1, Math.floor(diffMs / 86400000) + 1);
+      const daily = remaining / daysLeft;
+
+      daysLeftEl.textContent = daysLeft === 1 ? "1 dia" : `${daysLeft} dias`;
+      remainingBudgetEl.textContent = fmtBRL.format(remaining);
+      dailyLimitEl.textContent = fmtBRL.format(Math.max(0, daily));
+      cycleInfoEl.textContent = `Fechamento considerado: ${endDate.toLocaleDateString("pt-BR")}`;
+
+      heroBox.classList.remove("warn", "danger");
+      if (remaining < 0) {
+        heroBox.classList.add("danger");
+        dailyLimitEl.textContent = `Estourado (${fmtBRL.format(remaining)})`;
+      } else if (daily < 30) {
+        heroBox.classList.add("warn");
+      }
+    }
+
+    function loadState() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      spentInput.value = saved?.spent ?? "0,00";
+      budgetInput.value = saved?.budget ?? "1900,00";
+      endDateInput.value = saved?.endDate || getDefaultEndDate(24);
+      calculate();
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        spent: spentInput.value,
+        budget: budgetInput.value,
+        endDate: endDateInput.value
+      }));
+      calculate();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      loadState();
+    });
+
+    [spentInput, budgetInput, endDateInput].forEach((el) => {
+      el.addEventListener("input", calculate);
+      el.addEventListener("change", calculate);
+    });
+
+    loadState();
+  </script>
+</body>
+
+</html>
